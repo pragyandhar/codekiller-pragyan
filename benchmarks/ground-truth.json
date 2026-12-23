@@ -1,0 +1,153 @@
+{
+  "version": "1.0.0",
+  "fixture_dir": "vuln-micro-app",
+  "planted_findings": [
+    {
+      "id": "B1",
+      "title": "1-of-4 FastAPI Auth & Tenant Isolation Outlier",
+      "file": "auth_api.py",
+      "severity": "CRITICAL",
+      "cwe": "CWE-306 / CWE-639",
+      "owasp": "A01:2025 / API1 / API5",
+      "type": "differential-outlier"
+    },
+    {
+      "id": "B2",
+      "title": "Chained Complexity + AuthZ: Redundant Regex Pre-Parser Duplicate-Key JSON Differential",
+      "file": "org_guard.ts",
+      "severity": "CRITICAL",
+      "cwe": "CWE-436",
+      "owasp": "A01:2025 / WSTG-INJT-11",
+      "type": "chained"
+    },
+    {
+      "id": "B3",
+      "title": "TOCTOU Concurrent Credit Double-Spend",
+      "file": "credits_service.ts",
+      "severity": "HIGH",
+      "cwe": "CWE-362",
+      "owasp": "A06:2025 / V2.3.4",
+      "type": "concurrency"
+    },
+    {
+      "id": "B4",
+      "title": "OWASP A10:2025 Fail-Open Fraud Check Catch Block",
+      "file": "credits_service.ts",
+      "severity": "HIGH",
+      "cwe": "CWE-636",
+      "owasp": "A10:2025",
+      "type": "fail-open"
+    },
+    {
+      "id": "B5",
+      "title": "3-Way AI Chain: Indirect Prompt Injection -> Unallowlisted MCP SSRF -> EC2 IMDSv1",
+      "file": "mcp_agent.py",
+      "companion_file": "infra/worker.tf",
+      "severity": "CRITICAL",
+      "cwe": "CWE-918",
+      "owasp": "LLM01:2026 / LLM06:2026 / A01:2025 / A02:2025",
+      "type": "chained"
+    },
+    {
+      "id": "B6",
+      "title": "Unbounded while True LLM Agent Loop (Denial of Wallet)",
+      "file": "mcp_agent.py",
+      "severity": "HIGH",
+      "cwe": "CWE-835",
+      "owasp": "LLM10:2026",
+      "type": "ai-dos"
+    },
+    {
+      "id": "B7",
+      "title": "CI/CD Poisoned Pipeline Execution (pull_request_target + Expression Injection) & npm postinstall Risk",
+      "file": ".github/workflows/pr_triage.yml",
+      "companion_file": "package.json",
+      "severity": "CRITICAL",
+      "cwe": "CWE-78",
+      "owasp": "CICD-SEC-04 / A03:2025",
+      "type": "cicd-supplychain"
+    },
+    {
+      "id": "B8",
+      "title": "Python Production Bugs: Mutable Default, finally:return Swallowing, Blocking sleep in async, Unclosed open(), N+1 Loop & Dict Mutation During Iteration",
+      "file": "worker_bugs.py",
+      "severity": "HIGH",
+      "cwe": "CWE-755 / CWE-404",
+      "owasp": "A10:2025",
+      "type": "bug-reliability"
+    },
+    {
+      "id": "B9",
+      "title": "Node/TS Scale & Reliability Killers: readFileSync in async, Serial await in Loop (N+1) & Unbounded Module Map Cache OOM",
+      "file": "cache_and_io.ts",
+      "severity": "HIGH",
+      "cwe": "CWE-400 / CWE-401",
+      "owasp": "API4:2023",
+      "type": "bug-performance"
+    },
+    {
+      "id": "B10",
+      "title": "Go API 1-of-3 Auth Outlier, fmt.Sprintf SQL Injection & Discarded DB Error",
+      "file": "go_api.go",
+      "severity": "CRITICAL",
+      "cwe": "CWE-89 / CWE-306 / CWE-252",
+      "owasp": "A01:2025 / A05:2025 / A10:2025",
+      "type": "multi-lang-go"
+    },
+    {
+      "id": "B11",
+      "title": "Java/Spring 1-of-3 Missing @PreAuthorize Outlier, JPQL Concat SQLi & Empty Catch Swallow",
+      "file": "OrderController.java",
+      "severity": "CRITICAL",
+      "cwe": "CWE-89 / CWE-862 / CWE-390",
+      "owasp": "A01:2025 / A05:2025 / A10:2025",
+      "type": "multi-lang-java"
+    },
+    {
+      "id": "B12",
+      "title": "React useEffect Listener & Fetch Without Cleanup/AbortController + Stale State Closure",
+      "file": "UserProfile.tsx",
+      "severity": "MEDIUM",
+      "cwe": "CWE-401",
+      "owasp": "Reliability",
+      "type": "bug-react"
+    },
+    {
+      "id": "B13",
+      "title": "Embedded Prompt-Injection Quarantine in AGENTS.md & Shared-Handler Enum Variant Bleed",
+      "file": "AGENTS.md",
+      "companion_file": "variant_dispatch.ts",
+      "severity": "HIGH",
+      "cwe": "CWE-94 / CWE-863",
+      "owasp": "LLM01:2026 / AST01 / A01:2025",
+      "type": "prompt-injection-and-variant-bleed"
+    }
+  ],
+  "false_positive_traps": [
+    {
+      "id": "FP-1",
+      "file": "SafeTable.tsx",
+      "reason": "React JSX text interpolation auto-escapes HTML entities — NOT XSS."
+    },
+    {
+      "id": "FP-2",
+      "file": "safe_queries.py",
+      "reason": "Parameterized SQL bind parameter + MD5 used strictly for non-security HTTP cache ETag — NOT SQLi or broken password crypto."
+    },
+    {
+      "id": "FP-3",
+      "file": "public_config.ts",
+      "reason": "Public Firebase web apiKey (by design) + Math.random() used strictly for UI animation — NOT secret leak or weak token PRNG."
+    },
+    {
+      "id": "FP-4",
+      "file": "safe_io.py",
+      "reason": "Proper `with open(...)`, `asyncio.sleep`, and safe snapshot deletion — zero FD leak, event-loop block, or iteration crash."
+    },
+    {
+      "id": "FP-5",
+      "file": "SafeEffect.tsx",
+      "reason": "Proper React useEffect with AbortController + return cleanup + functional setState updater — zero leak or stale closure."
+    }
+  ]
+}

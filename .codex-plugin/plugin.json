@@ -1,0 +1,38 @@
+{
+  "name": "codekiller-pragyan",
+  "version": "1.0.0",
+  "description": "Local, zero-cloud, read-only adversarial cybersecurity, production bug-hunting, and anti-overengineering code review engine.",
+  "author": {
+    "name": "Pragyan Dhar",
+    "url": "https://github.com/pragyandhar"
+  },
+  "homepage": "https://github.com/pragyandhar/codekiller-pragyan",
+  "repository": "https://github.com/pragyandhar/codekiller-pragyan",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "security-audit",
+    "bug-hunting",
+    "owasp",
+    "codex"
+  ],
+  "skills": "./",
+  "interface": {
+    "displayName": "CodeKiller Pragyan",
+    "shortDescription": "Zero-cloud adversarial security, bug-hunting, and anti-bloat code reviewer",
+    "longDescription": "Audits diffs, pull requests, features, and repositories locally using read-only Python AST/call-graph/outlier scripts, optional local SAST fusion, a 4-wave War Room, and Skeptic verification.",
+    "developerName": "Pragyan Dhar",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "ReadOnly"
+    ],
+    "websiteURL": "https://github.com/pragyandhar/codekiller-pragyan",
+    "brandColor": "#EF4444",
+    "logo": "./assets/logo.svg",
+    "defaultPrompt": [
+      "/codekiller-pragyan --diff"
+    ],
+    "screenshots": []
+  }
+}

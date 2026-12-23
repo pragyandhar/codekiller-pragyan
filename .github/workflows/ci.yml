@@ -1,0 +1,74 @@
+name: codekiller-pragyan CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.9", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Verify SKILL.md 8-axis rubric, flat references, links & manifests
+        shell: bash
+        run: |
+          python -B - <<'EOF'
+          import json, pathlib, re
+          root = pathlib.Path('.')
+          skill = (root / 'SKILL.md').read_text(encoding='utf-8')
+          m = re.search(r'description:\s*>-\s*\n((?:  .*\n)+)', skill)
+          assert m, 'description block missing'
+          desc = ' '.join(l.strip() for l in m.group(1).splitlines())
+          assert len(desc) <= 1024, f'description too long: {len(desc)}'
+          assert desc.startswith('Audits '), 'description must start with active verb'
+          assert 'Use when ' in desc and 'Do NOT use ' in desc
+          ref_dirs = [p for p in (root / 'references').iterdir() if p.is_dir()]
+          assert not ref_dirs, f'Nested dirs in references/: {ref_dirs}'
+          for jf in (
+              'plugin.json',
+              '.claude-plugin/plugin.json',
+              '.codex-plugin/plugin.json',
+              '.cursor-plugin/plugin.json',
+              'gemini-extension.json',
+              'references/report-schema.json',
+              'benchmarks/ground-truth.json',
+          ):
+              json.loads((root / jf).read_text(encoding='utf-8'))
+          broken = []
+          for f in root.rglob('*.md'):
+              txt = f.read_text(encoding='utf-8', errors='ignore')
+              for lm in re.finditer(r'\[[^\]]+\]\((\./[^\)\#]+)', txt):
+                  if not (f.parent / lm.group(1)).resolve().exists():
+                      broken.append(f'{f} -> {lm.group(1)}')
+          assert not broken, f'Broken relative links: {broken}'
+          print('ALL RUBRIC, MANIFEST & LINK CHECKS PASSED')
+          EOF
+
+      - name: Run all 11 deterministic Python unit tests & benchmark suites
+        shell: bash
+        run: |
+          python -B scripts/safe_fs.py
+          python -B scripts/static_triage.py --self-test
+          python -B scripts/code_graph.py --self-test
+          python -B scripts/config_loader.py --self-test
+          python -B scripts/tool_fusion.py --self-test
+          python -B scripts/baseline_manager.py --self-test
+          python -B scripts/validate_report.py --self-test
+          python -B scripts/coverage_ledger.py --self-test
+          python -B scripts/export_report.py --self-test
+          python -B benchmarks/run_deterministic_bench.py
+          python -B benchmarks/grade_report.py --self-test

@@ -1,0 +1,25 @@
+{
+  "name": "codekiller-pragyan",
+  "version": "1.0.0",
+  "description": "Local, zero-cloud, read-only adversarial cybersecurity, production bug-hunting, and anti-overengineering code review engine.",
+  "homepage": "https://github.com/pragyandhar/codekiller-pragyan",
+  "repository": "https://github.com/pragyandhar/codekiller-pragyan",
+  "license": "MIT",
+  "author": {
+    "name": "Pragyan Dhar",
+    "url": "https://github.com/pragyandhar"
+  },
+  "icon": "./assets/logo.svg",
+  "skills": "./",
+  "agents": "./agents/",
+  "keywords": [
+    "code-review",
+    "security-audit",
+    "bug-hunting",
+    "owasp",
+    "asvs",
+    "sast",
+    "sarif",
+    "claude-code"
+  ]
+}

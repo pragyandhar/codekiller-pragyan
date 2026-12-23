@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "codekiller-pragyan",
+  "displayName": "CodeKiller Pragyan",
+  "version": "1.0.0",
+  "description": "Local, zero-cloud, read-only adversarial cybersecurity, production bug-hunting, and anti-overengineering code review engine.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/codekiller-pragyan --diff",
+    "/codekiller-pragyan --repo --with-tools",
+    "/codekiller-pragyan --branch main --export sarif"
+  ],
+  "author": {
+    "name": "Pragyan Dhar",
+    "url": "https://github.com/pragyandhar"
+  },
+  "homepage": "https://github.com/pragyandhar/codekiller-pragyan",
+  "repository": "https://github.com/pragyandhar/codekiller-pragyan",
+  "license": "MIT"
+}
