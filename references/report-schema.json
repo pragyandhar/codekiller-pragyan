@@ -1,19 +1,29 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schema": "https://json.schemastore.org/draft/2020-12/schema",
   "$id": "https://github.com/pragyandhar/codekiller-pragyan/schemas/report-schema.json",
-  "title": "codekiller-pragyan Verified Audit Report",
+  "title": "codekiller-pragyan Verified Audit & PR Review Report",
   "type": "object",
   "required": ["verdict", "target", "asvs_level", "adaptive_tier", "findings"],
   "properties": {
     "verdict": {
       "type": "string",
-      "enum": ["BLOCKER", "NEEDS_REVISION", "PASS_WITH_NITS"]
+      "enum": ["BLOCKER", "NEEDS_REVISION", "NEEDS_CLARIFICATION", "PASS_WITH_NITS"]
     },
     "target": { "type": "string", "minLength": 1 },
+    "revision": { "type": "string" },
+    "comparison_base": { "type": "string" },
     "asvs_level": { "type": "string", "enum": ["L1", "L2", "L3"] },
     "adaptive_tier": { "type": "string", "enum": ["S", "M", "L"] },
     "run_id": { "type": "string" },
     "model": { "type": "string" },
+    "open_questions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 5 }
+    },
+    "coverage_gaps": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 5 }
+    },
     "findings": {
       "type": "array",
       "items": {
@@ -26,9 +36,7 @@
           "auditors",
           "taxonomy",
           "locations",
-          "root_cause",
-          "conceptual_path",
-          "minimal_patch"
+          "root_cause"
         ],
         "properties": {
           "id": { "type": "string", "pattern": "^VF-[0-9]{3,}$" },
@@ -40,6 +48,18 @@
           "invariant": { "type": "string" },
           "chained": { "type": "boolean" },
           "corroborated_runs": { "type": "integer", "minimum": 1 },
+          "supporting_judgments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["run_id", "severity", "confidence"],
+              "properties": {
+                "run_id": { "type": "string" },
+                "severity": { "type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
+                "confidence": { "type": "string", "enum": ["CONFIRMED", "LIKELY"] }
+              }
+            }
+          },
           "auditors": {
             "type": "array",
             "minItems": 1,
@@ -67,10 +87,10 @@
           "root_cause": { "type": "string", "minLength": 10 },
           "conceptual_path": {
             "type": "array",
-            "minItems": 1,
             "items": { "type": "string" }
           },
-          "minimal_patch": { "type": "string", "minLength": 5 }
+          "minimal_patch": { "type": "string", "minLength": 5 },
+          "verification_example": { "type": "string", "minLength": 5 }
         }
       }
     },

@@ -78,18 +78,28 @@ severity_overrides:
 
 ---
 
-## 3. Subtle Diff-Precision Semantic Checks (PR & Multi-File Changes)
+## 3. Before-vs-After PR Review Discipline & 4-Question Comment Bar
 
-When auditing a diff (`--diff`, `--branch`, `--staged`, `--pr`), explicitly check these 4 high-yield regression classes beyond single-line bugs:
+Every PR, branch, staged, or local-change review follows these 6 concrete verification habits:
 
-1. **Shared-Handler Enum / Variant Bleed**:
-   - When a diff adds an unconditional mutation, header, bypass flag, or side effect before/after dispatch inside a shared handler (e.g., `switch (event.type)` or shared middleware/controller), enumerate ALL statically discoverable enum cases / subtypes / modes using that path.
-   - Verify the change does NOT alter guarantees, pre-satisfy/bypass a downstream guard, or leak behavior onto **unchanged variants**.
-2. **Parallel-Path Precedence & Validation Drift**:
-   - When a diff introduces or edits two conceptually equivalent paths (e.g., REST + GraphQL handler, sync + async worker, create + bulk-create endpoint, v1 + v2 route), compare them side-by-side.
-   - Flag mismatched auth checks, tenant scoping, input normalization, error mapping, rate limits, or state-transition validation.
-3. **Existing-Caller Contract Breakage**:
-   - When a shared helper, schema, return type, or exception changes, run `python <skill>/scripts/code_graph.py <target> --callers <symbol>` to inspect **unchanged callers** across the repository, not just callers touched in the diff.
-4. **Test & Setup-Doc Regression Gaps**:
-   - Flag changed critical behavior where accompanying tests assert weak/tautological conditions that would still pass if the bug returned, OR where broken setup/migration docs would cause production rollout/startup failure.
-   - Never nitpick untouched pre-existing defects as if the PR introduced them — if an untouched critical security flaw is discovered adjacent to the diff, label it explicitly as `Pre-existing (adjacent to diff)`.
+1. **Inspect the Exact Proposed Snapshot (Never Confuse Snapshots)**:
+   - **Branch diff**: Find the intended target branch and common ancestor (`git merge-base <target> HEAD`); do not silently assume `main` when the PR targets `release/*` or `develop`. Report the comparison base.
+   - **Staged review (`--staged`)**: Read staged blob content (`git show :<path>`), NOT the working-tree file — a later unstaged edit must not mask a broken staged commit!
+   - **Local changes**: Flag relevant untracked files that a PR would accidentally omit, and name any skipped or unreadable files explicitly.
+   - **Re-reviews of the same PR**: Check whether earlier findings still apply on the new revision before repeating them.
+2. **Separate Intentional Changes from Regressions**:
+   - Establish intended behavior from the user prompt, acceptance criteria, public contracts, existing tests, and project docs (`AGENTS.md` / `.codekiller.yaml`).
+   - When the diff is genuinely ambiguous (e.g., `interval || 15` turning `0` into `15` — is `0` "Off" or "use default"?), ask **1 focused question** that changes the verdict (`NEEDS_CLARIFICATION`) instead of guessing or fabricating a speculative patch.
+3. **Follow Every Changed Behavior to Unchanged Consumers**:
+   - **Existing-Caller Contract Breakage**: Run `python <skill>/scripts/code_graph.py <target> --callers <symbol>` whenever a shared helper, default, return value, schema, or error type changes — even a 1-line change!
+   - **Shared-Handler Enum / Variant Bleed**: When an unconditional mutation, header, or bypass flag runs before/after a shared `switch`/dispatcher, check ALL unchanged enum/mode variants sharing that path.
+   - **Parallel-Path Validation Drift**: Compare parallel implementations (REST vs GraphQL, sync vs async, UI table vs CSV export, create vs bulk-create) for conflicting auth, tenant scoping, filtering, normalization, or state rules.
+4. **4-Question Bar for Every Actionable PR Comment**:
+   A finding belongs in the main review ONLY when the author can answer all four directly from the comment:
+   - **Where did my change cause this?** Changed `file:line` (+ supporting caller/contract location; for deleted behavior, cite the old location and surviving caller).
+   - **When does it happen?** Concrete input, state, or exact event sequence.
+   - **What goes wrong?** Observable consequence vs. intended result.
+   - **How do I verify the correction?** Smallest compatible fix + 1 concrete example with its expected outcome.
+5. **Strict Attribution & Anti-Scope-Creep**:
+   - A pre-existing defect affects the PR verdict ONLY if the change makes it worse or newly reachable during normal use. Keep unrelated cleanup out of the PR verdict (if an untouched critical security flaw is spotted adjacent to the diff, note it briefly as `Pre-existing (adjacent to diff)` without blaming the PR).
+   - Never claim a test failed or a fix worked based on source inspection alone — state clearly `Static review only; tests not run` unless matching user-provided CI output was supplied.

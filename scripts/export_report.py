@@ -167,6 +167,8 @@ def to_github_pr_review(report: Dict[str, Any]) -> Dict[str, Any]:
         ]
         if f.get("minimal_patch"):
             body_lines.append("\n**Minimal Secure Patch**:\n```diff\n" + str(f["minimal_patch"]).strip() + "\n```")
+        if f.get("verification_example"):
+            body_lines.append(f"- **Verify**: {f['verification_example']}")
         comments.append({
             "path": loc_file,
             "line": end_line,
@@ -174,13 +176,24 @@ def to_github_pr_review(report: Dict[str, Any]) -> Dict[str, Any]:
             "body": "\n".join(body_lines),
         })
 
-    summary = (
-        f"### `codekiller-pragyan` Audit — Verdict: `{verdict}`\n"
-        f"- **Target**: `{report.get('target', '')}` | **Tier**: `{report.get('adaptive_tier', 'M')}` | **ASVS 5.0**: `{report.get('asvs_level', 'L2')}`\n"
-        f"- **Verified Findings**: {len(findings)} | **False Positives Eliminated**: {fp_count}\n"
-        f"- *100% read-only static analysis — patches proposed only, not applied.*"
-    )
-    return {"event": event, "body": summary, "comments": comments}
+    verdict_label = {
+        "BLOCKER": "Fix before PR (`BLOCKER`)",
+        "NEEDS_REVISION": "Fix before PR (`NEEDS_REVISION`)",
+        "NEEDS_CLARIFICATION": "Needs clarification (`NEEDS_CLARIFICATION`)",
+        "PASS_WITH_NITS": "No blocking issues found (`PASS_WITH_NITS`)",
+    }.get(verdict, verdict)
+
+    summary_lines = [
+        f"### `codekiller-pragyan` Review — {verdict_label}",
+        f"- **Target**: `{report.get('target', '')}` | **Tier**: `{report.get('adaptive_tier', 'M')}` | **ASVS 5.0**: `{report.get('asvs_level', 'L2')}`",
+        f"- **Verified Findings**: {len(findings)} | **False Positives Eliminated**: {fp_count}",
+    ]
+    if report.get("open_questions"):
+        summary_lines.append("- **Open Questions**: " + " · ".join(str(q) for q in report["open_questions"]))
+    if report.get("coverage_gaps"):
+        summary_lines.append("- **Coverage Gaps**: " + " · ".join(str(g) for g in report["coverage_gaps"]))
+    summary_lines.append("- *100% read-only static analysis — patches proposed only, not applied.*")
+    return {"event": event, "body": "\n".join(summary_lines), "comments": comments}
 
 
 def to_csv(report: Dict[str, Any]) -> str:

@@ -1,0 +1,17 @@
+name: Setup or Script Bug
+description: Report an installation, plugin manifest, CLI script, or export error
+labels: ["bug", "triage"]
+body:
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python version & coding agent
+      placeholder: "Windows 11 / macOS / Linux · Python 3.12 · Codex / Claude Code / Antigravity"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Exact command & error output
+    validations:
+      required: true

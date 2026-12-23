@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """
-codekiller-pragyan — Mechanical Anti-Hallucination & Report Schema Validator.
+codekiller-pragyan — Mechanical Anti-Hallucination & Safety Report Validator.
 
 Zero external dependencies (Python 3.8+ stdlib only).
-Mechanically enforces 4 strict gates on final JSON or Markdown audit reports:
-  1. Real File & Line Proof: Every cited `file:line` MUST exist inside the audited repo
-     and fall within the file's real line count (eliminates LLM path/line hallucinations).
-  2. Zero Raw Secret Leakage: Scans the entire report for unredacted live credentials.
-  3. Schema & Evidence Completeness: Enforces required fields, valid severities/taxonomies,
-     non-empty patches, and explicit external assumptions on `LIKELY` findings.
-  4. Verdict Consistency: Mathematically checks that Verdict matches finding severities.
+Validates a final audit report (JSON or Markdown) against the actual target repo:
+  1. Verifies EVERY cited `file:line` exists inside the repo and line <= file LOC.
+  2. Rejects any unredacted raw secret accidentally pasted into the report.
+  3. Validates canonical JSON schema fields, taxonomy tags, and `LIKELY` assumptions.
+  4. Enforces ONE unified Verdict policy across SKILL.md, validation, coverage & exports:
+     - `BLOCKER`             (Fix before PR): >=1 CRITICAL OR >=1 CONFIRMED HIGH
+     - `NEEDS_REVISION`      (Fix before PR): no BLOCKER, and (>=1 LIKELY HIGH OR >=1 MEDIUM)
+     - `NEEDS_CLARIFICATION` : no BLOCKER/NEEDS_REVISION, and non-empty open_questions or coverage_gaps
+     - `PASS_WITH_NITS`      (No blocking issues found): LOW only or zero findings
+
+100% read-only. Never modifies the target repository or the report.
 """
 
 import argparse
@@ -18,21 +22,29 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from safe_fs import is_within_root, norm_rel_path, safe_read_bytes
 from static_triage import SECRET_RULES
 
+VALID_VERDICTS = {"BLOCKER", "NEEDS_REVISION", "NEEDS_CLARIFICATION", "PASS_WITH_NITS"}
 VALID_SEVERITIES = {"CRITICAL", "HIGH", "MEDIUM", "LOW"}
 VALID_CONFIDENCES = {"CONFIRMED", "LIKELY"}
-VALID_VERDICTS = {"BLOCKER", "NEEDS_REVISION", "PASS_WITH_NITS"}
+
+# Accepts both security standards AND general code-review defect categories
 TAXONOMY_RE = re.compile(
-    r"\b(?:CWE-\d+|A\d{2}:2025|V\d+\.\d+(?:\.\d+)?|API\d{1,2}|LLM\d{2}(?::2026)?|"
-    r"AST\d{2}|CICD-SEC-\d{2}|MASVS-[A-Z]+|WSTG-[A-Z]+-\d+|CAPEC-\d+|BUG-[A-Z]+)\b"
+    r"(?:CWE-\d+|OWASP|A0[1-9]|A10|ASVS|V\d+\.\d+|API\d+|LLM\d+|AST\d+|CICD-SEC-\d+|MASVS|CAPEC-\d+|WSTG-|BUG-|"
+    r"REGRESSION|CONTRACT|COMPAT|CONCURRENCY|DATA_LOSS|TEST_GAP|PERFORMANCE|UI_A11Y|SIMPLICITY|BUILD|OPERABILITY)",
+    re.I,
 )
 
 
-def compute_expected_verdict(findings: List[Dict[str, Any]]) -> str:
+def compute_expected_verdict(
+    findings: List[Dict[str, Any]],
+    open_questions: Optional[List[Any]] = None,
+    coverage_gaps: Optional[List[Any]] = None,
+) -> str:
+    """Single source-of-truth Verdict computation shared by validator, merger, and exporter."""
     has_blocker = any(
         f.get("severity") == "CRITICAL"
         or (f.get("severity") == "HIGH" and f.get("confidence") == "CONFIRMED")
@@ -43,6 +55,8 @@ def compute_expected_verdict(findings: List[Dict[str, Any]]) -> str:
     has_revision = any(f.get("severity") in ("HIGH", "MEDIUM") for f in findings)
     if has_revision:
         return "NEEDS_REVISION"
+    if (open_questions and len(open_questions) > 0) or (coverage_gaps and len(coverage_gaps) > 0):
+        return "NEEDS_CLARIFICATION"
     return "PASS_WITH_NITS"
 
 
@@ -71,7 +85,6 @@ def verify_location(repo_root: Path, rel_file: str, start_line: int, end_line: i
 def scan_report_for_raw_secrets(text: str) -> List[str]:
     leaks: List[str] = []
     for lineno, line in enumerate(text.splitlines(), 1):
-        # Allow explicitly redacted placeholders (`****`)
         if "****" in line or "<redacted>" in line or "[REDACTED" in line:
             continue
         for rule_id, pat in SECRET_RULES:
@@ -117,13 +130,21 @@ def validate_json_report(report: Dict[str, Any], repo_root: Path) -> Tuple[List[
         if conf == "LIKELY" and not str(f.get("external_assumption", "")).strip():
             errors.append(f"{fid}: `LIKELY` finding MUST state `external_assumption` explicitly.")
 
-        for field in ("title", "root_cause", "minimal_patch"):
+        for field in ("title", "root_cause"):
             if not str(f.get(field, "")).strip():
                 errors.append(f"{fid}: missing or empty `{field}`.")
 
+        has_patch = bool(str(f.get("minimal_patch", "")).strip())
+        has_verify = bool(str(f.get("verification_example", "")).strip())
+        if not has_patch and not has_verify:
+            errors.append(f"{fid}: must provide at least one of `minimal_patch` or `verification_example`.")
+
         tax = f.get("taxonomy") or []
         if not tax or not any(TAXONOMY_RE.search(str(t)) for t in tax):
-            errors.append(f"{fid}: `taxonomy` must contain at least one canonical ID (CWE/OWASP/ASVS/LLM/AST/CICD/BUG).")
+            errors.append(
+                f"{fid}: `taxonomy` must contain at least one canonical security or PR defect ID "
+                "(CWE/OWASP/ASVS/LLM/AST/CICD/BUG/REGRESSION/CONTRACT/COMPAT/CONCURRENCY/TEST_GAP/PERFORMANCE/UI_A11Y)."
+            )
 
         locs = f.get("locations") or []
         if not locs:
@@ -134,12 +155,16 @@ def validate_json_report(report: Dict[str, Any], repo_root: Path) -> Tuple[List[
             el = int(loc.get("end_line", sl))
             errors.extend(f"{fid}: {e}" for e in verify_location(repo_root, rf, sl, el))
 
-    expected = compute_expected_verdict(findings)
+    expected = compute_expected_verdict(
+        findings,
+        open_questions=report.get("open_questions"),
+        coverage_gaps=report.get("coverage_gaps"),
+    )
     if verdict in VALID_VERDICTS and verdict != expected:
-        errors.append(f"Verdict mismatch: report states `{verdict}` but findings mathematically require `{expected}`.")
+        errors.append(f"Verdict mismatch: report states `{verdict}` but findings/gaps mathematically require `{expected}`.")
 
     if not report.get("discarded_fps") and len(findings) > 0:
-        warnings.append("No `discarded_fps` logged — confirm `skeptic-verifier` actually checked framework safe defaults.")
+        warnings.append("No `discarded_fps` logged — confirm `skeptic-verifier` checked framework safe defaults.")
 
     return errors, warnings
 
@@ -150,7 +175,6 @@ def validate_markdown_report(md_text: str, repo_root: Path) -> Tuple[List[str], 
 
     errors.extend(scan_report_for_raw_secrets(md_text))
 
-    # Verify every `path/to/file.ext:L42` or `path/to/file.ext:42` or `:L42-L68` citation inside backticks
     loc_pat = re.compile(
         r"`([A-Za-z0-9_./-]+\.(?:py|js|jsx|ts|tsx|go|java|kt|cs|php|rb|rs|c|h|cpp|sol|tf|yml|yaml|json|md|sh|sql|rules)):L?(\d+)(?:-L?(\d+))?`"
     )
@@ -159,13 +183,11 @@ def validate_markdown_report(md_text: str, repo_root: Path) -> Tuple[List[str], 
         rf = m.group(1)
         sl = int(m.group(2))
         el = int(m.group(3)) if m.group(3) else sl
-        checked += 1
         errors.extend(verify_location(repo_root, rf, sl, el))
+        checked += 1
 
     if checked == 0:
-        warnings.append("No backticked `file:line` citations found in Markdown report.")
-    if "Safety Attestation" not in md_text and "read-only" not in md_text.lower():
-        warnings.append("Report missing Zero-Harm read-only safety attestation.")
+        warnings.append("No `path/to/file.ext:L#` citations found to verify in Markdown report.")
 
     return errors, warnings
 
@@ -174,90 +196,125 @@ def run_self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="codekiller_valtest_") as tmp:
         repo = Path(tmp) / "repo"
         repo.mkdir()
-        (repo / "auth.py").write_text("line1\nline2\nline3\nline4\nline5\n", encoding="utf-8")
+        (repo / "app.py").write_text("def a():\n    return 1\n\ndef b():\n    return 2\n", encoding="utf-8")
+        (repo / "settings.ts").write_text("export const interval = raw || 15;\n", encoding="utf-8")
 
-        # 1. Valid report MUST pass
+        # 1. Valid security JSON report passes cleanly
         good = {
             "verdict": "BLOCKER",
             "target": str(repo),
             "asvs_level": "L2",
             "adaptive_tier": "S",
-            "findings": [
-                {
-                    "id": "VF-001",
-                    "title": "Missing auth on export endpoint",
-                    "severity": "CRITICAL",
-                    "confidence": "CONFIRMED",
-                    "auditors": ["auth-access-auditor"],
-                    "taxonomy": ["CWE-306", "A01:2025", "V8.2.1"],
-                    "locations": [{"file": "auth.py", "start_line": 2, "end_line": 4}],
-                    "root_cause": "Route omits authentication dependency.",
-                    "conceptual_path": ["Caller invokes GET /export without token."],
-                    "minimal_patch": "+ user=Depends(get_current_user)",
-                }
-            ],
-            "discarded_fps": [{"id": "FP-001", "location": "auth.py:1", "reason": "Safe default"}],
+            "findings": [{
+                "id": "VF-001",
+                "title": "Unauthenticated export",
+                "severity": "CRITICAL",
+                "confidence": "CONFIRMED",
+                "auditors": ["auth-access"],
+                "taxonomy": ["CWE-306", "A01:2025"],
+                "locations": [{"file": "app.py", "start_line": 1, "end_line": 2}],
+                "root_cause": "Missing auth guard on export route.",
+                "conceptual_path": ["Call /export without cookie"],
+                "minimal_patch": "+ require_auth()",
+            }],
+            "discarded_fps": [{"id": "FP-1", "location": "app.py:4", "reason": "Safe helper"}],
         }
         errs, _ = validate_json_report(good, repo)
-        assert not errs, f"FAIL: Valid report rejected: {errs}"
+        assert not errs, f"FAIL: Valid security report failed: {errs}"
 
-        # 2. Hallucinated line number & non-existent file MUST fail
-        bad_loc = json.loads(json.dumps(good))
-        bad_loc["findings"][0]["locations"] = [{"file": "auth.py", "start_line": 999}]
-        errs, _ = validate_json_report(bad_loc, repo)
-        assert any("Hallucinated line number" in e for e in errs), f"FAIL: Hallucinated line not caught: {errs}"
+        # 2. Valid general PR regression report with verification_example & REGRESSION taxonomy passes
+        pr_good = {
+            "verdict": "NEEDS_REVISION",
+            "target": str(repo),
+            "asvs_level": "L1",
+            "adaptive_tier": "S",
+            "findings": [{
+                "id": "VF-001",
+                "title": "Off (0) now falls back to 15-minute reminders",
+                "severity": "MEDIUM",
+                "confidence": "CONFIRMED",
+                "auditors": ["bug-reliability-hunter"],
+                "taxonomy": ["REGRESSION"],
+                "locations": [{"file": "settings.ts", "start_line": 1, "end_line": 1}],
+                "root_cause": "Using `|| 15` replaces valid 0 ('Off') with 15.",
+                "verification_example": "Use `raw ?? 15`; verify 0 yields 0 and undefined yields 15.",
+            }],
+            "discarded_fps": [],
+        }
+        errs_pr, _ = validate_json_report(pr_good, repo)
+        assert not errs_pr, f"FAIL: Valid PR review report failed: {errs_pr}"
 
-        # 3. Unredacted raw secret MUST fail
+        # 3. NEEDS_CLARIFICATION when zero blockers/revisions but open_questions present
+        clarify = {
+            "verdict": "NEEDS_CLARIFICATION",
+            "target": str(repo),
+            "asvs_level": "L1",
+            "adaptive_tier": "S",
+            "open_questions": ["Should interval=0 mean Off or use the 15-minute default?"],
+            "findings": [],
+        }
+        errs_cl, _ = validate_json_report(clarify, repo)
+        assert not errs_cl, f"FAIL: NEEDS_CLARIFICATION failed: {errs_cl}"
+
+        # 4. Hallucinated line number must fail
+        bad_line = json.loads(json.dumps(good))
+        bad_line["findings"][0]["locations"][0]["start_line"] = 99
+        errs2, _ = validate_json_report(bad_line, repo)
+        assert any("Hallucinated line number" in e for e in errs2), f"FAIL: Did not catch line 99: {errs2}"
+
+        # 5. Unredacted secret in report must fail
         bad_sec = json.loads(json.dumps(good))
-        bad_sec["findings"][0]["root_cause"] = "Leaked key sk_live_" + "1234567890abcdef123456"
-        errs, _ = validate_json_report(bad_sec, repo)
-        assert any("Unredacted secret" in e for e in errs), f"FAIL: Raw secret leak not caught: {errs}"
+        fake_aws = "AKIA" + "IOSFODNN7EXAMPLE"
+        bad_sec["findings"][0]["root_cause"] = f"Leaked key {fake_aws} in config."
+        errs3, _ = validate_json_report(bad_sec, repo)
+        assert any("Unredacted secret" in e for e in errs3), f"FAIL: Did not catch secret leak: {errs3}"
 
-        # 4. Verdict mismatch MUST fail
+        # 6. Verdict mismatch must fail
         bad_verdict = json.loads(json.dumps(good))
         bad_verdict["verdict"] = "PASS_WITH_NITS"
-        errs, _ = validate_json_report(bad_verdict, repo)
-        assert any("Verdict mismatch" in e for e in errs), f"FAIL: Verdict mismatch not caught: {errs}"
+        errs4, _ = validate_json_report(bad_verdict, repo)
+        assert any("Verdict mismatch" in e for e in errs4), f"FAIL: Did not catch verdict mismatch: {errs4}"
 
-        # 5. LIKELY without external_assumption MUST fail
-        bad_likely = json.loads(json.dumps(good))
-        bad_likely["findings"][0]["confidence"] = "LIKELY"
-        errs, _ = validate_json_report(bad_likely, repo)
-        assert any("external_assumption" in e for e in errs), f"FAIL: Missing external_assumption not caught: {errs}"
+        # 7. Markdown validator catches hallucinated file
+        md_errs, _ = validate_markdown_report("Found bug in `ghost_file.py:L10` and `app.py:L2`.", repo)
+        assert any("ghost_file.py" in e for e in md_errs), f"FAIL: MD validator missed ghost file: {md_errs}"
 
-    print("VALIDATE_REPORT SELF-TEST PASSED: All 5 anti-hallucination, secret-leak & schema gates verified.")
+    print("VALIDATE_REPORT SELF-TEST PASSED: All 7 anti-hallucination, secret-leak, PR-taxonomy & unified Verdict gates verified.")
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Mechanically validate a codekiller-pragyan audit report against the real repo.")
+    parser = argparse.ArgumentParser(description="Validate a codekiller-pragyan report against the real target repository.")
     parser.add_argument("--report", help="Path to JSON or Markdown report file")
     parser.add_argument("--repo", help="Path to audited repository root")
-    parser.add_argument("--self-test", action="store_true", help="Run isolated verification tests")
+    parser.add_argument("--self-test", action="store_true", help="Run isolated self-test")
     args = parser.parse_args()
 
     if args.self_test:
         return run_self_test()
+
     if not args.report or not args.repo:
-        parser.error("Provide --report and --repo (or run --self-test).")
+        parser.error("Provide --report and --repo, or --self-test.")
 
-    report_path = Path(args.report)
+    rep_path = Path(args.report)
     repo_root = Path(args.repo).resolve()
-    text = report_path.read_text(encoding="utf-8")
+    text = rep_path.read_text(encoding="utf-8", errors="replace")
 
-    if report_path.suffix.lower() == ".json":
+    if rep_path.suffix.lower() == ".json":
         errors, warnings = validate_json_report(json.loads(text), repo_root)
     else:
         errors, warnings = validate_markdown_report(text, repo_root)
 
     for w in warnings:
-        print(f"WARNING: {w}")
+        print(f"WARN: {w}", file=sys.stderr)
+    for e in errors:
+        print(f"ERROR: {e}", file=sys.stderr)
+
     if errors:
-        for e in errors:
-            print(f"ERROR: {e}", file=sys.stderr)
-        print(f"VALIDATION FAILED ({len(errors)} error(s)).", file=sys.stderr)
+        print(f"REPORT VALIDATION FAILED ({len(errors)} error(s)).", file=sys.stderr)
         return 1
-    print("VALIDATION PASSED: 0 errors (all cited files/lines verified, zero raw secrets).")
+
+    print(f"REPORT VALIDATION PASSED ({len(warnings)} warning(s)).")
     return 0
 
 

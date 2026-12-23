@@ -77,6 +77,7 @@ flowchart TD
 
 | Capability | How It Beats Conventional Code Review / SAST Skills |
 |---|---|
+| **Before-vs-After PR Regression Review** | Compares expected, prior, and proposed behavior across unchanged callers, falsy-`0`/default traps, data round-trips, async/UI ordering, backward/stored-data compatibility, and weak regression tests. Clean PRs get a crisp 2-line verdict; ambiguous changes ask 1 focused question (`NEEDS_CLARIFICATION`). See [sample-pr-reviews.md](./examples/sample-pr-reviews.md). |
 | **Negative-Space Outlier Matrix** | `scripts/code_graph.py` extracts FastAPI/Flask/Django/Express/Next.js/Go/Spring routes & MCP tools and flags the **1-of-N outlier** that forgot Auth or Tenant scoping compared to its peers. |
 | **Deterministic AST, Bug & Caller Graph** | Uses real Python `ast` + JS/TS analysis to catch multi-line `shell=True`, fail-open `catch/except`, mutable defaults, `finally: return` exception swallowing, async event-loop freezes, N+1 loops, unbounded OOM caches, unbounded `while True` LLM loops, routes mounted *before* auth middleware, and cross-file caller blast radius (`--callers`). |
 | **Invariant-First Adversarial Hunting** | Extracts explicit domain laws (`INV-01`..`INV-06`) before Wave 2 so auditors actively try to *break the application's invariants*, not just run generic regex checklists. |
@@ -120,19 +121,36 @@ git clone https://github.com/pragyandhar/codekiller-pragyan.git ~/.agents/skills
 
 </details>
 
-Zero external dependencies — optional local CLI helpers use **Python 3.8+ standard library only**.
+Zero external dependencies — optional local CLI helpers use **Python 3.9+ standard library only** (CI-tested on Python 3.9 & 3.12 across Ubuntu and Windows).
+
+---
+
+## Support Matrix & Honest Scope Boundaries
+
+| Surface | Support Level | Notes |
+|---|---|---|
+| **Python** | Full stdlib `ast` parser + route/MCP/bug/caller graph + deep playbook review | Deterministic AST checks + 4-wave LLM review |
+| **JavaScript / TypeScript / React / Go / Java (Spring)** | Structured route/outlier/bug/caller extractors + deep playbook review | Heuristic + brace-balanced static checks + 4-wave LLM review |
+| **C / C++ / Rust / Ruby / C# / PHP / Kotlin / Solidity / Wasm / Terraform / K8s / GHA** | Sink/secret/config scanning + source-reading 4-wave LLM review | Accuracy depends on host model context and optional `--with-tools` |
+| **Optional Local SAST Fusion (`--with-tools`)** | Host-installed `ruff`, `semgrep`, `bandit`, `gitleaks`, `osv-scanner` *(+ opt-in `tsc`, `eslint`, `go-vet`)* | Never executes binaries inside the audited repo |
+| **CI-Verified Platforms** | Ubuntu & Windows · Python 3.9 & 3.12 · 11 automated script/benchmark/rubric suites | End-to-end LLM accuracy varies by host model; see [benchmarks/README.md](./benchmarks/README.md) |
+
+### Privacy & Execution Model
+- **Default reviews are 100% read-only static analysis:** no files are modified, no target code/tests/DB queries are executed, and scratch artifacts (`war-room.md`, baselines, exports) are strictly blocked from being written inside the audited repo.
+- **Host LLM visibility:** while all helper scripts run locally with zero external API calls, the coding agent you invoke `/codekiller-pragyan` inside sends the source snippets it reads to your configured model provider (so "local scripts" does not mean offline unless you run a local model).
+- **Explicit opt-in gates:** `--with-tools` (local analyzers), `--include-toolchain` (`tsc`/`eslint`/`go-vet`), and Stage 2 `--fix` / `--fix-guided` (applying minimal patches) NEVER run automatically unless you explicitly request them.
 
 ---
 
 ## Usage
 
 ```text
-/codekiller-pragyan                                        # Auto-detects git diff or full repo
+/codekiller-pragyan                                        # PR-first default: reviews local changes or branch diff (never silently audits clean repo)
 /codekiller-pragyan F20                                    # Audit everything tied to Feature/Ticket ID F20 (+ callers/auth/DB)
 /codekiller-pragyan "checkout flow"                        # Audit by plain-English feature name or domain
 /codekiller-pragyan https://github.com/owner/repo          # Audit an entire remote GitHub repo (safe hookless temp clone)
-/codekiller-pragyan --staged                               # Audit staged changes before commit
-/codekiller-pragyan --branch main                          # Audit PR / feature branch vs main
+/codekiller-pragyan --staged                               # Audit exact staged snapshot (`git show :<path>`) before commit
+/codekiller-pragyan --branch main                          # Audit PR / feature branch from common ancestor vs target branch
 /codekiller-pragyan src/auth src/billing                   # Full-file audit of explicit paths
 /codekiller-pragyan --repo --asvs 3                        # High-assurance L3 full repo audit
 /codekiller-pragyan --ai-audit                             # Force AI / LLM / RAG / MCP deep audit
@@ -175,8 +193,10 @@ python scripts/coverage_ledger.py --merge /tmp/run1.json /tmp/run2.json --output
 
 ```text
 codekiller-pragyan/
-├── SKILL.md                                  # Master orchestrator (~225 lines, flat 1-level references)
-├── README.md                                 # Documentation & architecture guide
+├── SKILL.md                                  # Master orchestrator (~230 lines, flat 1-level references)
+├── README.md                                 # Documentation, support matrix & privacy model
+├── CONTRIBUTING.md                           # Contribution rules (paired positive + control examples)
+├── CHANGELOG.md                              # Versioned release history
 ├── LICENSE                                   # MIT License
 ├── plugin.json                               # Antigravity / universal plugin manifest
 ├── gemini-extension.json                     # Gemini CLI native extension manifest
@@ -224,12 +244,15 @@ codekiller-pragyan/
 │   ├── grade_report.py                       # Automated LLM audit report oracle grader (0-100 score)
 │   └── vuln-micro-app/                       # Harmless inert static multi-language fixtures (Py/TS/React/Go/Java/TF/GHA)
 └── examples/
+    ├── sample-pr-reviews.md                  # 3 worked PR examples: regression, clean-suspicious, ambiguous
     ├── sample-war-room.md                    # Worked War Room showing Dead Ends, Chains & Skeptic drops
     └── sample-report.md                      # Worked final verified audit report with minimal patches
 ```
 
 ---
 
-## License
+## Contributing & License
+
+Contributions, missed-bug reports, and false-positive reports are welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md) and [CHANGELOG.md](./CHANGELOG.md).
 
 MIT — see [LICENSE](./LICENSE).

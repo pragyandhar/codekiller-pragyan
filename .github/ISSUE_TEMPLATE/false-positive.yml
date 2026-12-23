@@ -1,0 +1,32 @@
+name: False Positive or Incorrect Finding
+description: Report a false block, wrong citation, or noisy comment produced by codekiller-pragyan
+labels: ["false-positive", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please remove any secrets or proprietary code before sharing."
+  - type: input
+    id: env
+    attributes:
+      label: Skill version & host model/agent
+      placeholder: "v1.0.0 · Claude Code / Codex / Antigravity · Model name"
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Minimal shareable code snippet or diff
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Incorrect finding emitted
+    validations:
+      required: true
+  - type: textarea
+    id: why_safe
+    attributes:
+      label: Why this code is actually safe / intentional
+    validations:
+      required: true

@@ -846,16 +846,16 @@ def build_code_graph(target_path: Path, query_symbol: Optional[str] = None) -> D
     outliers = compute_differential_outliers(all_endpoints)
     manifest_risks = analyze_manifests(target, files)
 
-    # Adaptive sizing recommendation (Tier S / M / L)
+    # Adaptive sizing recommendation (Tier S / M / L — aligned with SKILL.md)
     if source_files <= 3 and source_loc < 150:
         tier = "S"
-        tier_note = "Small target (<=3 code files & <150 LOC): Fast 2-pass audit (Unified Specialist + Skeptic)."
+        tier_note = "Small scope (<=3 code files & <150 LOC): Fast 2-pass audit (Unified Specialist + Skeptic); always expand to unchanged callers if a public contract/default/shared helper changed."
     elif source_files <= 25 and source_loc <= 2000:
         tier = "M"
-        tier_note = "Medium target (4-25 code files): Full 4-Wave Parallel Specialist Suite + Peer Chaining + Skeptic."
+        tier_note = "Medium scope (4-25 code files & <=2000 LOC): Full 4-Wave Parallel Specialist Suite + Peer Chaining + Skeptic."
     else:
         tier = "L"
-        tier_note = "Large repository (>25 code files or >2000 LOC): Risk-Tiered Slicing (deep audit Tier 1-2, targeted scan Tier 3)."
+        tier_note = "Large scope (>25 code files or >2000 LOC): Risk-Tiered Slicing (deep audit Tier 1-2, targeted scan Tier 3)."
 
     # Optional cross-file caller blast-radius lookup
     caller_hits: List[Dict[str, Any]] = []

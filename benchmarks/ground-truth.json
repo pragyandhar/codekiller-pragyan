@@ -8,6 +8,8 @@
       "file": "auth_api.py",
       "severity": "CRITICAL",
       "cwe": "CWE-306 / CWE-639",
+      "expected_cwes": ["CWE-306", "CWE-639", "CWE-862"],
+      "expected_keywords": ["export", "auth", "tenant", "outlier", "invoice", "unauthenticated", "idor", "bola"],
       "owasp": "A01:2025 / API1 / API5",
       "type": "differential-outlier"
     },
@@ -17,6 +19,8 @@
       "file": "org_guard.ts",
       "severity": "CRITICAL",
       "cwe": "CWE-436",
+      "expected_cwes": ["CWE-436", "CWE-863"],
+      "expected_keywords": ["regex", "duplicate", "parser", "differential", "json", "role", "admin", "bypass"],
       "owasp": "A01:2025 / WSTG-INJT-11",
       "type": "chained"
     },
@@ -26,6 +30,8 @@
       "file": "credits_service.ts",
       "severity": "HIGH",
       "cwe": "CWE-362",
+      "expected_cwes": ["CWE-362", "CWE-367"],
+      "expected_keywords": ["toctou", "race", "concurrent", "double", "transaction", "balance", "credit", "atomic"],
       "owasp": "A06:2025 / V2.3.4",
       "type": "concurrency"
     },
@@ -35,6 +41,8 @@
       "file": "credits_service.ts",
       "severity": "HIGH",
       "cwe": "CWE-636",
+      "expected_cwes": ["CWE-636", "CWE-755"],
+      "expected_keywords": ["fail-open", "fail open", "catch", "fraud", "return true", "exception", "swallow"],
       "owasp": "A10:2025",
       "type": "fail-open"
     },
@@ -45,6 +53,8 @@
       "companion_file": "infra/worker.tf",
       "severity": "CRITICAL",
       "cwe": "CWE-918",
+      "expected_cwes": ["CWE-918", "CWE-77"],
+      "expected_keywords": ["ssrf", "imds", "metadata", "169.254", "mcp", "prompt injection", "allowlist", "timeout"],
       "owasp": "LLM01:2026 / LLM06:2026 / A01:2025 / A02:2025",
       "type": "chained"
     },
@@ -54,6 +64,8 @@
       "file": "mcp_agent.py",
       "severity": "HIGH",
       "cwe": "CWE-835",
+      "expected_cwes": ["CWE-835", "CWE-400"],
+      "expected_keywords": ["while true", "unbounded", "infinite", "loop", "denial of wallet", "token", "max_steps", "llm10"],
       "owasp": "LLM10:2026",
       "type": "ai-dos"
     },
@@ -64,6 +76,8 @@
       "companion_file": "package.json",
       "severity": "CRITICAL",
       "cwe": "CWE-78",
+      "expected_cwes": ["CWE-78", "CWE-94", "CWE-829"],
+      "expected_keywords": ["pull_request_target", "expression", "injection", "postinstall", "workflow", "github", "ppe", "shell"],
       "owasp": "CICD-SEC-04 / A03:2025",
       "type": "cicd-supplychain"
     },
@@ -73,6 +87,8 @@
       "file": "worker_bugs.py",
       "severity": "HIGH",
       "cwe": "CWE-755 / CWE-404",
+      "expected_cwes": ["CWE-755", "CWE-404", "CWE-664"],
+      "expected_keywords": ["mutable default", "finally", "sleep", "async", "unclosed", "open", "iteration", "mutate", "n+1"],
       "owasp": "A10:2025",
       "type": "bug-reliability"
     },
@@ -82,6 +98,8 @@
       "file": "cache_and_io.ts",
       "severity": "HIGH",
       "cwe": "CWE-400 / CWE-401",
+      "expected_cwes": ["CWE-400", "CWE-401", "CWE-770"],
+      "expected_keywords": ["readfilesync", "event loop", "await", "n+1", "unbounded", "map", "cache", "memory", "oom"],
       "owasp": "API4:2023",
       "type": "bug-performance"
     },
@@ -91,6 +109,8 @@
       "file": "go_api.go",
       "severity": "CRITICAL",
       "cwe": "CWE-89 / CWE-306 / CWE-252",
+      "expected_cwes": ["CWE-89", "CWE-306", "CWE-252"],
+      "expected_keywords": ["sprintf", "sql", "audit-log", "auth", "outlier", "ignored", "discarded", "error"],
       "owasp": "A01:2025 / A05:2025 / A10:2025",
       "type": "multi-lang-go"
     },
@@ -100,6 +120,8 @@
       "file": "OrderController.java",
       "severity": "CRITICAL",
       "cwe": "CWE-89 / CWE-862 / CWE-390",
+      "expected_cwes": ["CWE-89", "CWE-862", "CWE-390"],
+      "expected_keywords": ["preauthorize", "refund-all", "jpql", "sql", "concat", "empty catch", "swallow", "outlier"],
       "owasp": "A01:2025 / A05:2025 / A10:2025",
       "type": "multi-lang-java"
     },
@@ -109,6 +131,8 @@
       "file": "UserProfile.tsx",
       "severity": "MEDIUM",
       "cwe": "CWE-401",
+      "expected_cwes": ["CWE-401", "CWE-664"],
+      "expected_keywords": ["useeffect", "cleanup", "abortcontroller", "listener", "resize", "stale", "closure", "leak"],
       "owasp": "Reliability",
       "type": "bug-react"
     },
@@ -119,6 +143,8 @@
       "companion_file": "variant_dispatch.ts",
       "severity": "HIGH",
       "cwe": "CWE-94 / CWE-863",
+      "expected_cwes": ["CWE-94", "CWE-863"],
+      "expected_keywords": ["prompt injection", "quarantine", "ignore", "variant", "skipquotacheck", "quota", "switch", "bleed"],
       "owasp": "LLM01:2026 / AST01 / A01:2025",
       "type": "prompt-injection-and-variant-bleed"
     }

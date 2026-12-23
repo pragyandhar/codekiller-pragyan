@@ -72,3 +72,4 @@ jobs:
           python -B scripts/export_report.py --self-test
           python -B benchmarks/run_deterministic_bench.py
           python -B benchmarks/grade_report.py --self-test
+          python -B scripts/init_war_room.py benchmarks/vuln-micro-app > /dev/null

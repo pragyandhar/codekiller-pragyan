@@ -3,7 +3,24 @@
 **Assigned Auditor**: `bug-reliability-hunter`  
 **Grounding**: Distilled from 376 real-world Semgrep `correctness` / `performance` / `maintainability` / `best-practice` rules + OWASP `A10:2025` + ASVS `V15.3`–`V15.4` + Cloud Resilience Patterns
 
-> **Mission**: Hunt **real, triggerable runtime bugs, crashes, silent data corruption, async/event-loop freezes, memory leaks, N+1 scale killers, distributed resilience failures, and breaking contract regressions** — with the same strict proof standard as security findings. Zero style/lint noise.
+> **Mission**: Hunt **ordinary software regressions, broken contracts, runtime crashes, silent data loss, async/UI state races, weak tests, memory leaks, N+1 scale killers, and distributed resilience failures** — comparing behavior **before vs. after the change** with the same strict falsification bar as security findings. Zero style/lint noise.
+
+---
+
+## 0. Before-vs-After Correctness, Regressions & Compatibility (Highest Priority)
+
+For EVERY changed behavior, compare **expected**, **previous**, and **proposed** outcomes across consumers. These are judgment triggers (not a mandatory checklist — never force irrelevant sections onto a small change):
+
+| Defect Class | Required Reviewer Behavior | Concrete Example Worth Reporting | Stay Quiet When |
+|---|---|---|---|
+| **Requirements & Partial Changes** | Compare expected, prior, and proposed behavior for every changed promise; spot half-implemented features. | A new table filter updates visible rows while CSV export still includes unfiltered rows despite the requirement covering both. | The omission is explicitly deferred in the task/spec or out of scope. |
+| **Defaults & Falsy Boundaries** | Distinguish missing/`null`/`undefined` vs valid `0`, `0.0`, `false`, `""`; inspect first/last items, equality, units, precision, timezone & rounding. | `interval \|\| 15` replaces `0` ("Off") with 15-minute reminders where only missing values previously got the default. | A documented contract intentionally treats `0` as "use default" (if unclear, ask 1 focused question instead of guessing). |
+| **Data Correctness & Round-Trips** | Trace data through read → edit → save → reload; check partial updates, ordering, duplicates & stale caches. | Saving one changed user preference overwrites/resets an unrelated existing preference. | The store merges partial patches safely at the persistence layer. |
+| **Error, Cancel, Retry & UI Feedback** | Trace success, failure, cancellation, retry & cleanup; verify failed operations are never shown as succeeded. | A save modal closes and clears the user's draft before the async save resolves or fails. | Error state preserves input and exposes retry cleanly. |
+| **Concurrency & Async Ordering** | State the exact event sequence causing wrong final state; check out-of-order responses, double clicks & cleanup. | Search A starts → Search B finishes → slow Search A arrives and overwrites B's results. | Requests cancel via `AbortController` or ignore stale request IDs/tokens. |
+| **Shared Code & Unchanged Callers** | Run `code_graph.py --callers <sym>` and read unchanged callers + enum/mode variants sharing the code. | Helper changes return value from `null` to `[]`, silently disabling an unchanged caller's empty-setup prompt. | All statically discoverable callers handle the new contract safely. |
+| **Backward Compatibility** | Compare public signatures, error types, JSON field names, units, serialization, config defaults & old clients. | API starts returning seconds while an existing client formats the field as milliseconds. | Breaking change is versioned (`/v2`) or all consumers are updated atomically. |
+| **Deployment & Stored Data** | Check existing persisted rows, rolling/mixed-version deploys, rollback safety & generated artifacts. | New reader requires a field absent in previously saved DB rows or adds `NOT NULL` without a default during rolling deploy. | Migration backfills safely or reader defaults missing legacy fields. |
 
 ---
 
@@ -75,12 +92,18 @@ Audit EVERY outbound HTTP, DB, Redis, queue, email, payment, and LLM call:
 
 ---
 
-## 5. Boundary Contracts & Breaking Regressions (Diff / PR Audits)
+## 5. Test Quality, UI/Accessibility, Build & Operability (Conditional on Changed Code)
 
-When auditing a diff or PR, use `scripts/code_graph.py <target> --callers <symbol>` to check EVERY modified exported function, API response shape, DB column, env var, or event payload:
-- Did a function signature, return type, or error type change without updating all callers?
-- Does a DB migration drop/rename a column or add `NOT NULL` without a default while old app instances are still running (zero-downtime deploy crash)?
-- Does a new required `process.env.X` / `os.environ["X"]` lack a startup validation check or `.env.example` entry?
+Inspect only when relevant to the proposed change; stay quiet when no credible failure exists:
+
+| Area | What to Establish | Stay Quiet When |
+|---|---|---|
+| **Regression Tests** | Give one concrete input/example separating correct vs. broken behavior and verify whether current assertions would actually fail on the bug. | An existing test already covers that exact behavior (even in another file). |
+| **Test Reliability** | Check unawaited async assertions, wall-clock/time-dependent flakiness, mocks bypassing the actual unit under test, shared mutable fixtures, and assertions deleted by the PR. | A test merely uses a different but equivalent assertion style. |
+| **UI & Accessibility** | For changed UI, check loading, empty & error states, keyboard access, focus management, accessible names, stale state, localization & responsive breakage. | A claim requires visual/device interaction not observed statically (note what remains unverified if material). |
+| **Build, Delivery & Operability** | Check modified imports, package exports, env assumptions, generated files & setup docs against the proposed snapshot; when failure handling changes, verify operators/users can detect failure, retry safely & recover work. | Concern depends on an unknown environment (state assumption rather than claiming broken build), or adding generic logging would only create noise. |
+
+*(Performance findings must compare work per request, collection size, repeated reads, memory growth, or cleanup with stated workload assumptions — never invent measured latency numbers.)*
 
 ---
 

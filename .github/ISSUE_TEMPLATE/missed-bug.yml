@@ -1,0 +1,33 @@
+name: Missed Bug or Security Flaw
+description: Report a real regression, bug, or vulnerability that codekiller-pragyan missed
+labels: ["missed-defect", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please strip all secrets, customer data, and proprietary identifiers before submitting."
+  - type: input
+    id: env
+    attributes:
+      label: Skill version & host model/agent
+      placeholder: "v1.0.0 · Claude Code / Codex / Antigravity · Model name"
+    validations:
+      required: true
+  - type: textarea
+    id: diff
+    attributes:
+      label: Minimal shareable diff or code snippet
+      placeholder: "Paste the smallest self-contained diff demonstrating the missed defect."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected finding (cause, trigger & verification example)
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual review output
+    validations:
+      required: true
