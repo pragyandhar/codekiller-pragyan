@@ -30,7 +30,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from safe_fs import is_within_root, norm_rel_path
+from safe_fs import ensure_utf8_stdout, is_within_root, norm_rel_path
 
 DEFAULT_TIMEOUT_SECS = 30
 MAX_OUTPUT_BYTES = 5 * 1024 * 1024
@@ -457,6 +457,7 @@ def run_self_test() -> int:
 
 
 def main() -> int:
+    ensure_utf8_stdout()
     p = argparse.ArgumentParser(description="codekiller-pragyan optional read-only local tool fusion")
     p.add_argument("target", nargs="?", help="Path to audited target")
     p.add_argument("--include-toolchain", action="store_true", help="Also run tsc/eslint/go-vet on trusted repos")

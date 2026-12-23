@@ -16,6 +16,17 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 
+def ensure_utf8_stdout() -> None:
+    """Reconfigure stdout/stderr to UTF-8 on Windows cp1252 pipes to prevent UnicodeEncodeError."""
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def norm_rel_path(path_str: str) -> str:
     """Normalize a relative repo path without stripping leading dots on dotfiles (e.g. `.github/`)."""
     s = path_str.replace("\\", "/")

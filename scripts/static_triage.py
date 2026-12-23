@@ -20,7 +20,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from safe_fs import safe_iter_files, safe_read_bytes
+from safe_fs import ensure_utf8_stdout, safe_iter_files, safe_read_bytes
 
 SKIP_DIRS: Set[str] = {
     ".git",
@@ -599,6 +599,7 @@ def run_self_test() -> int:
 
 
 def main() -> int:
+    ensure_utf8_stdout()
     parser = argparse.ArgumentParser(description="Read-only static triage scanner for codekiller-pragyan.")
     parser.add_argument("target", nargs="?", default=".", help="Path to repository or file to inspect (read-only)")
     parser.add_argument("--format", choices=["markdown", "json"], default="markdown", help="Output format")

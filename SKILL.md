@@ -17,7 +17,7 @@ description: >-
 license: MIT
 compatibility: >-
   Model-agnostic Agent Skill (Antigravity, Codex, Claude Code, Cursor, Windsurf,
-  or any coding agent with file read tools; optional Python 3.9+ stdlib only for
+  or any coding agent with file read tools; optional Python 3.10+ stdlib only for
   read-only deterministic triage, AST outlier/call-graph, validation, export,
   and baseline scripts).
 metadata:

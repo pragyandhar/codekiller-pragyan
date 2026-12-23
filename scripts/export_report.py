@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from safe_fs import norm_rel_path, safe_write_outside_repo
+from safe_fs import ensure_utf8_stdout, norm_rel_path, safe_write_outside_repo
 
 SARIF_LEVEL_MAP = {
     "CRITICAL": "error",
@@ -269,6 +269,7 @@ def run_self_test() -> int:
 
 
 def main() -> int:
+    ensure_utf8_stdout()
     p = argparse.ArgumentParser(description="codekiller-pragyan report exporter (SARIF 2.1.0, GitHub PR JSON, CSV)")
     p.add_argument("--report", help="Path to canonical JSON report")
     p.add_argument("--format", choices=["sarif", "github-pr", "csv"], default="sarif")

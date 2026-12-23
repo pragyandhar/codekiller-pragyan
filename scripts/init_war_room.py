@@ -22,6 +22,7 @@ from pathlib import Path
 
 from code_graph import build_code_graph
 from config_loader import load_repo_config
+from safe_fs import ensure_utf8_stdout
 from static_triage import scan_target
 from tool_fusion import format_markdown as format_tool_fusion_md, run_tool_fusion
 
@@ -200,6 +201,7 @@ def build_war_room(
 
 
 def main() -> int:
+    ensure_utf8_stdout()
     parser = argparse.ArgumentParser(description="Seed a War Room markdown file from deterministic static triage + AST code graph.")
     parser.add_argument("target", nargs="?", default=".", help="Path to audited target repo or file")
     parser.add_argument("--diff-only", action="store_true", help="Restrict triage to git-modified files")

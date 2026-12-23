@@ -121,7 +121,7 @@ git clone https://github.com/pragyandhar/codekiller-pragyan.git ~/.agents/skills
 
 </details>
 
-Zero external dependencies — optional local CLI helpers use **Python 3.9+ standard library only** (CI-tested on Python 3.9 & 3.12 across Ubuntu and Windows).
+Zero external dependencies — optional local CLI helpers use **Python 3.10+ standard library only** (CI-tested on Python 3.10 & 3.12 across Ubuntu and Windows).
 
 ---
 
@@ -133,7 +133,7 @@ Zero external dependencies — optional local CLI helpers use **Python 3.9+ stan
 | **JavaScript / TypeScript / React / Go / Java (Spring)** | Structured route/outlier/bug/caller extractors + deep playbook review | Heuristic + brace-balanced static checks + 4-wave LLM review |
 | **C / C++ / Rust / Ruby / C# / PHP / Kotlin / Solidity / Wasm / Terraform / K8s / GHA** | Sink/secret/config scanning + source-reading 4-wave LLM review | Accuracy depends on host model context and optional `--with-tools` |
 | **Optional Local SAST Fusion (`--with-tools`)** | Host-installed `ruff`, `semgrep`, `bandit`, `gitleaks`, `osv-scanner` *(+ opt-in `tsc`, `eslint`, `go-vet`)* | Never executes binaries inside the audited repo |
-| **CI-Verified Platforms** | Ubuntu & Windows · Python 3.9 & 3.12 · 11 automated script/benchmark/rubric suites | End-to-end LLM accuracy varies by host model; see [benchmarks/README.md](./benchmarks/README.md) |
+| **CI-Verified Platforms** | Ubuntu & Windows · Python 3.10 & 3.12 · 11 automated script/benchmark/rubric suites | End-to-end LLM accuracy varies by host model; see [benchmarks/README.md](./benchmarks/README.md) |
 
 ### Privacy & Execution Model
 - **Default reviews are 100% read-only static analysis:** no files are modified, no target code/tests/DB queries are executed, and scratch artifacts (`war-room.md`, baselines, exports) are strictly blocked from being written inside the audited repo.

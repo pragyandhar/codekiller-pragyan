@@ -7,7 +7,7 @@ Thank you for helping make `codekiller-pragyan` sharper, quieter, and more relia
 - **Paired Positive + Control Examples**: Every new review rule, AST check, or playbook pattern MUST include:
   1. **One concrete example it SHOULD catch**, and
   2. **One similar safe example it SHOULD leave alone** (to prevent false-positive bloat).
-- **Zero External Python Dependencies**: All files under `scripts/` and `benchmarks/` MUST remain pure Python 3.9+ standard library only.
+- **Zero External Python Dependencies**: All files under `scripts/` and `benchmarks/` MUST remain pure Python 3.10+ standard library only.
 - **Zero-Harm Static Lock**: Default audit scripts must remain 100% read-only on target repositories, enforce `safe_fs` symlink containment, refuse writing artifacts inside the target repo, and never print raw secrets.
 - **Flat One-Level References**: Keep all files under `references/` strictly one level deep (`references/<file>.md` — no nested subdirectories).
 
